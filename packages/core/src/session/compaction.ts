@@ -214,11 +214,14 @@ const SUMMARY_RULES = `Rules:
 - Do not mention the summary process or that context was compacted.`
 
 /** `jobs`: the `compaction_jobs` flag, under which the checkpoint lists the session's subagents and background jobs itself. */
-export const buildPrompt = (update: boolean, legacy = false, jobs = false) => {
+export const buildPrompt = (update: boolean, legacy = false, jobs = false, language: "en" | "zh" = "en") => {
   const shared = [
     `Summarize only what the user and the assistant said and did. Leave out instructions and setup the assistant was given rather than told by the user: repository conventions, instruction files such as AGENTS.md, and environment details like ${jobs ? "this session's ID" : "the session ID"}. The next agent receives current versions of all of these separately.`,
     SUMMARY_TEMPLATE,
     SUMMARY_RULES,
+    ...(language === "zh"
+      ? ["Write the summary body in Chinese. Keep the exact English section headings from the template and preserve literal paths, commands, and identifiers."]
+      : []),
     "Do not continue the task or call tools.",
     "Return only the structured summary in the requested format. Do not include a preamble, explanation, or other commentary.",
   ]
@@ -508,10 +511,15 @@ export const layer = Layer.effect(
       const keepID = background ? undefined : split.keepID
 
       const previous = previousCompaction(messages)
+      const language = messages
+        .filter((message) => message.type === "user")
+        .slice(-3)
+        .some((message) => /[\u3400-\u9fff\uf900-\ufaff]/u.test(message.text ?? "")) ? "zh" : "en"
       const prompt = buildPrompt(
         previous !== undefined,
         previous?.summary.includes(LEGACY_HEADING) ?? false,
         yield* flags.enabled("compaction_jobs"),
+        language,
       )
       const headings = SUMMARY_TEMPLATE.split("\n").filter((line) => line.startsWith("##"))
       const filled = (text: string) => text.split("\n").some((line) => headings.includes(line.trim()))
