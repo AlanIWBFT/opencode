@@ -100,6 +100,7 @@ export const layer = Layer.effect(
           }
           return Effect.void
         }),
+        Effect.tapError((error) => Effect.logWarning("title request failed", { sessionID: input.session.id, model: input.model.ref, error: error.message })),
         Effect.catchTag("AI.Error", () =>
           Effect.sync(() => {
             failed = true
@@ -122,7 +123,10 @@ export const layer = Layer.effect(
       const session = yield* store.get(sessionID)
       if (!session) return
       const firstUser = yield* SessionHistory.firstUserMessage(db, session.id)
-      if (!firstUser) return
+      if (!firstUser) {
+        yield* Effect.logWarning("skipping title generation: no user message", { sessionID })
+        return
+      }
       const currentTitle = session.title && !isUntitled(session) ? session.title : undefined
       const text = currentTitle
         ? yield* store.context(session.id).pipe(
@@ -148,13 +152,19 @@ export const layer = Layer.effect(
           )
         : messagePrompt(firstUser.text)
       const selection = yield* context.selectTitle(session)
-      if (!selection) return
+      if (!selection) {
+        yield* Effect.logWarning("skipping title generation: title agent or model unavailable", { sessionID })
+        return
+      }
       const title =
         (yield* attempt({ session, agent: selection.agent, text, model: selection.selected })) ??
         (selection.primary && !isDeepStrictEqual(selection.selected.ref, selection.primary.ref)
           ? yield* attempt({ session, agent: selection.agent, text, model: selection.primary })
           : undefined)
-      if (!title) return
+      if (!title) {
+        yield* Effect.logWarning("skipping title generation: model returned no usable title", { sessionID, model: selection.selected.ref })
+        return
+      }
       const expectedSequence = (yield* Bus.latestSequence(db, sessionID)) + 1
       const current = yield* store.get(sessionID)
       if (!current || current.title !== session.title || current.title === truncate(title)) return
@@ -167,7 +177,10 @@ export const layer = Layer.effect(
           },
           { commit: (sequence) => (sequence === expectedSequence ? Effect.void : Effect.fail(new TitleChanged())) },
         )
-        .pipe(Effect.catchTag("SessionTitle.TitleChanged", () => Effect.void))
+        .pipe(
+          Effect.tap(() => Effect.logInfo("generated session title", { sessionID })),
+          Effect.catchTag("SessionTitle.TitleChanged", () => Effect.void),
+        )
     })
     return Service.of({ generate })
   }),
