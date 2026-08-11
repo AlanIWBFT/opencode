@@ -40,6 +40,7 @@ import { ToolOutput } from "../../tool-output.js"
 import { Plugin } from "../../plugin.js"
 import { PluginHooks } from "../../plugin/hooks.js"
 import { MAX_STEPS_PROMPT } from "./max-steps.js"
+import { OpenAITurnState } from "../openai-turn-state.js"
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
@@ -70,6 +71,7 @@ const layer = Layer.effect(
 
     // Each drain is one turn and starts its own trace, whatever fiber woke it.
     const drain = Effect.fn("SessionRunner.drain", { root: true })(function* (input: DrainInput) {
+      const turnState = yield* OpenAITurnState.Current
       const sessionID = input.sessionID
       const promotable = input.promotable ?? "input"
       let at: Position = input.at ?? { _tag: "Fresh", forced: false }
@@ -124,6 +126,7 @@ const layer = Layer.effect(
                   ? pending.item.delivery === "steer"
                   : pending._tag === "Promote" && pending.items[0].delivery === "steer"
               if (at._tag !== "Continue" && !steered) {
+                turnState?.clear()
                 entering = true
                 step = 1
               }
@@ -225,7 +228,7 @@ const layer = Layer.effect(
         at = continuing ? { _tag: "Continue", step } : { _tag: "BetweenTurns" }
         entering = false
       }
-    })
+    }, OpenAITurnState.scoped)
 
     const prepareContext = Effect.fn("SessionRunner.prepareContext")(function* (sessionID: SessionSchema.ID) {
       // Plugins can reload mid-turn; each step and retry must read the settled agents, models and skills.
