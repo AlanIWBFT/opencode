@@ -13,6 +13,7 @@ import { SessionContext } from "./context.js"
 import { SessionEvent } from "./event.js"
 import type { AgentNotFoundError } from "./error.js"
 import { SessionHistory } from "./history.js"
+import { SessionNativeIdentity } from "./native-identity.js"
 import { SessionModelRequest } from "./model-request.js"
 import { ModelRetry } from "../model-retry.js"
 import type { Model } from "../model.js"
@@ -93,7 +94,7 @@ export const generate = Effect.fn("SessionGenerate.generate")(function* (input: 
             database.db,
             selection.session.id,
             selection.instructions,
-            model.ref,
+            SessionNativeIdentity.target(model),
           )
           const transcript = SessionModelRequest.baseTranscript({
             agent: selection.agent.info,
