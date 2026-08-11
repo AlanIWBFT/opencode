@@ -1005,6 +1005,14 @@ const layer = Layer.effectDiscard(
     yield* bus.project(SessionEvent.Permissions, (event) =>
       setSession(db, event.data.sessionID, { permission: event.data.permissions, time_updated: event.created }),
     )
+    yield* bus.project(SessionEvent.ArchiveUpdated, (event) =>
+      db
+        .update(SessionTable)
+        .set({ time_archived: event.data.archivedAt, time_updated: event.created })
+        .where(eq(SessionTable.id, event.data.sessionID))
+        .run()
+        .pipe(Effect.orDie),
+    )
     yield* bus.project(SessionEvent.Viewed, (event) => {
       const idle = event.data.idle
       return setSession(db, event.data.sessionID, {

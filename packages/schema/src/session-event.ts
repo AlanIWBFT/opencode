@@ -109,6 +109,13 @@ export const MetadataUpdated = Event.durable({
 })
 export type MetadataUpdated = typeof MetadataUpdated.Type
 
+export const ArchiveUpdated = Event.durable({
+  type: "session.archive.updated",
+  ...options,
+  schema: { ...Base, archivedAt: Schema.NullOr(PositiveInt) },
+})
+export type ArchiveUpdated = typeof ArchiveUpdated.Type
+
 export const Permissions = Event.durable({
   type: "session.permissions",
   ...options,
@@ -669,6 +676,7 @@ export const Definitions = Event.inventory(
   Moved,
   Renamed,
   MetadataUpdated,
+  ArchiveUpdated,
   Permissions,
   Viewed,
   Archived,

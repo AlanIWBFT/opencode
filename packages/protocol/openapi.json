@@ -10559,6 +10559,7 @@
                     "session.moved",
                     "session.renamed",
                     "session.metadata.updated",
+                    "session.archive.updated",
                     "session.permissions",
                     "session.viewed",
                     "session.archived",
@@ -10672,6 +10673,7 @@
                           "session.moved",
                           "session.renamed",
                           "session.metadata.updated",
+                          "session.archive.updated",
                           "session.permissions",
                           "session.viewed",
                           "session.archived",
@@ -25681,6 +25683,9 @@
             "$ref": "#/components/schemas/session.metadata.updated"
           },
           {
+            "$ref": "#/components/schemas/session.archive.updated"
+          },
+          {
             "$ref": "#/components/schemas/session.permissions"
           },
           {
@@ -28376,6 +28381,9 @@
             "$ref": "#/components/schemas/session.metadata.updated"
           },
           {
+            "$ref": "#/components/schemas/session.archive.updated"
+          },
+          {
             "$ref": "#/components/schemas/session.permissions"
           },
           {
@@ -30553,6 +30561,67 @@
               }
             },
             "required": ["sessionID", "agent"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "created", "type", "durable", "data"],
+        "additionalProperties": false
+      },
+      "session.archive.updated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Event.ID"
+          },
+          "created": {
+            "type": "number"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["session.archive.updated"]
+          },
+          "durable": {
+            "type": "object",
+            "properties": {
+              "aggregateID": {
+                "type": "string"
+              },
+              "seq": {
+                "$ref": "#/components/schemas/Event.Seq"
+              },
+              "version": {
+                "$ref": "#/components/schemas/Event.VersionEncoded_c77c5abcb68d"
+              }
+            },
+            "required": ["aggregateID", "seq", "version"],
+            "additionalProperties": false
+          },
+          "location": {
+            "$ref": "#/components/schemas/Location.Ref"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "sessionID": {
+                "$ref": "#/components/schemas/Session.ID"
+              },
+              "archivedAt": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "maximum": 9007199254740991,
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["sessionID", "archivedAt"],
             "additionalProperties": false
           }
         },

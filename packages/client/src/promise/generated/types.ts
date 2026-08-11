@@ -1349,6 +1349,16 @@ export type SessionMetadataUpdated = {
   data: { sessionID: SessionID; metadata: SessionMetadata }
 }
 
+export type SessionArchiveUpdated = {
+  id: EventID
+  created: number
+  metadata?: { [x: string]: any }
+  type: "session.archive.updated"
+  durable: { aggregateID: string; seq: EventSeq; version: 1 }
+  location?: LocationRef
+  data: { sessionID: SessionID; archivedAt: number | null }
+}
+
 export type SessionViewed = {
   id: EventID
   created: number
@@ -3080,6 +3090,7 @@ export type SessionEventDurable =
   | SessionMoved
   | SessionRenamed
   | SessionMetadataUpdated
+  | SessionArchiveUpdated
   | SessionPermissions
   | SessionViewed
   | SessionArchived
@@ -3138,6 +3149,7 @@ export type V2Event =
   | SessionMoved
   | SessionRenamed
   | SessionMetadataUpdated
+  | SessionArchiveUpdated
   | SessionPermissions
   | SessionViewed
   | SessionArchived
@@ -4710,6 +4722,7 @@ export type EventSubscribeInput = {
         | "session.moved"
         | "session.renamed"
         | "session.metadata.updated"
+        | "session.archive.updated"
         | "session.permissions"
         | "session.viewed"
         | "session.archived"
