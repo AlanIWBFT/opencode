@@ -25623,6 +25623,43 @@
         "required": ["_tag", "message"],
         "additionalProperties": false
       },
+      "Session.Error.Resolution": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rate_limited",
+              "usage_limited",
+              "plan_not_included",
+              "quota_exceeded",
+              "policy_blocked",
+              "authentication",
+              "invalid_input",
+              "network",
+              "server"
+            ]
+          },
+          "retry": {
+            "type": "string",
+            "enum": ["automatic", "never"]
+          },
+          "action": {
+            "type": "string",
+            "enum": ["switch_model", "wait", "manage_billing", "reauthenticate", "fix_input", "check_network", "retry"]
+          },
+          "retryAfterMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "providerCode": {
+            "type": "string"
+          }
+        },
+        "required": ["kind", "retry", "action"],
+        "additionalProperties": false
+      },
       "Session.Event.Durable": {
         "anyOf": [
           {
@@ -27152,6 +27189,21 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/Session.Error.Resolution"
+          },
+          "responseBody": {
+            "type": "string"
+          },
+          "responseHeaders": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string"
           }
         },
         "required": ["type", "message"],

@@ -4276,7 +4276,10 @@ describe("SessionRunnerLLM", () => {
         type: "compaction",
         status: "failed",
         reason: "auto",
-        error: { type: "provider.invalid-request", message: "summary unavailable" },
+        error: {
+          type: "provider.invalid-request", message: "summary unavailable",
+          resolution: { kind: "invalid_input", retry: "never", action: "fix_input" },
+        },
       }),
     )
     expect(context.slice(-3)).toMatchObject([

@@ -875,6 +875,34 @@ export type ExperimentalSessionLogOutput =
               readonly status?: number | undefined
               readonly response?: { readonly body: string } | undefined
               readonly retryAfterMs?: number | undefined
+              readonly resolution?:
+                | {
+                    readonly kind:
+                      | "rate_limited"
+                      | "usage_limited"
+                      | "plan_not_included"
+                      | "quota_exceeded"
+                      | "policy_blocked"
+                      | "authentication"
+                      | "invalid_input"
+                      | "network"
+                      | "server"
+                    readonly retry: "automatic" | "never"
+                    readonly action:
+                      | "switch_model"
+                      | "wait"
+                      | "manage_billing"
+                      | "reauthenticate"
+                      | "fix_input"
+                      | "check_network"
+                      | "retry"
+                    readonly retryAfterMs?: number | undefined
+                    readonly providerCode?: string | undefined
+                  }
+                | undefined
+              readonly responseBody?: string | undefined
+              readonly responseHeaders?: { readonly [x: string]: string } | undefined
+              readonly url?: string | undefined
             }
           }
         }
@@ -1054,6 +1082,34 @@ export type ExperimentalSessionLogOutput =
               readonly status?: number | undefined
               readonly response?: { readonly body: string } | undefined
               readonly retryAfterMs?: number | undefined
+              readonly resolution?:
+                | {
+                    readonly kind:
+                      | "rate_limited"
+                      | "usage_limited"
+                      | "plan_not_included"
+                      | "quota_exceeded"
+                      | "policy_blocked"
+                      | "authentication"
+                      | "invalid_input"
+                      | "network"
+                      | "server"
+                    readonly retry: "automatic" | "never"
+                    readonly action:
+                      | "switch_model"
+                      | "wait"
+                      | "manage_billing"
+                      | "reauthenticate"
+                      | "fix_input"
+                      | "check_network"
+                      | "retry"
+                    readonly retryAfterMs?: number | undefined
+                    readonly providerCode?: string | undefined
+                  }
+                | undefined
+              readonly responseBody?: string | undefined
+              readonly responseHeaders?: { readonly [x: string]: string } | undefined
+              readonly url?: string | undefined
             }
             readonly finish?: "content-filter" | undefined
             readonly rawFinish?: string | undefined
@@ -1243,6 +1299,34 @@ export type ExperimentalSessionLogOutput =
               readonly status?: number | undefined
               readonly response?: { readonly body: string } | undefined
               readonly retryAfterMs?: number | undefined
+              readonly resolution?:
+                | {
+                    readonly kind:
+                      | "rate_limited"
+                      | "usage_limited"
+                      | "plan_not_included"
+                      | "quota_exceeded"
+                      | "policy_blocked"
+                      | "authentication"
+                      | "invalid_input"
+                      | "network"
+                      | "server"
+                    readonly retry: "automatic" | "never"
+                    readonly action:
+                      | "switch_model"
+                      | "wait"
+                      | "manage_billing"
+                      | "reauthenticate"
+                      | "fix_input"
+                      | "check_network"
+                      | "retry"
+                    readonly retryAfterMs?: number | undefined
+                    readonly providerCode?: string | undefined
+                  }
+                | undefined
+              readonly responseBody?: string | undefined
+              readonly responseHeaders?: { readonly [x: string]: string } | undefined
+              readonly url?: string | undefined
             }
             readonly content?:
               | readonly [
@@ -1291,6 +1375,34 @@ export type ExperimentalSessionLogOutput =
               readonly status?: number | undefined
               readonly response?: { readonly body: string } | undefined
               readonly retryAfterMs?: number | undefined
+              readonly resolution?:
+                | {
+                    readonly kind:
+                      | "rate_limited"
+                      | "usage_limited"
+                      | "plan_not_included"
+                      | "quota_exceeded"
+                      | "policy_blocked"
+                      | "authentication"
+                      | "invalid_input"
+                      | "network"
+                      | "server"
+                    readonly retry: "automatic" | "never"
+                    readonly action:
+                      | "switch_model"
+                      | "wait"
+                      | "manage_billing"
+                      | "reauthenticate"
+                      | "fix_input"
+                      | "check_network"
+                      | "retry"
+                    readonly retryAfterMs?: number | undefined
+                    readonly providerCode?: string | undefined
+                  }
+                | undefined
+              readonly responseBody?: string | undefined
+              readonly responseHeaders?: { readonly [x: string]: string } | undefined
+              readonly url?: string | undefined
             }
           }
         }
@@ -1353,6 +1465,34 @@ export type ExperimentalSessionLogOutput =
               readonly status?: number | undefined
               readonly response?: { readonly body: string } | undefined
               readonly retryAfterMs?: number | undefined
+              readonly resolution?:
+                | {
+                    readonly kind:
+                      | "rate_limited"
+                      | "usage_limited"
+                      | "plan_not_included"
+                      | "quota_exceeded"
+                      | "policy_blocked"
+                      | "authentication"
+                      | "invalid_input"
+                      | "network"
+                      | "server"
+                    readonly retry: "automatic" | "never"
+                    readonly action:
+                      | "switch_model"
+                      | "wait"
+                      | "manage_billing"
+                      | "reauthenticate"
+                      | "fix_input"
+                      | "check_network"
+                      | "retry"
+                    readonly retryAfterMs?: number | undefined
+                    readonly providerCode?: string | undefined
+                  }
+                | undefined
+              readonly responseBody?: string | undefined
+              readonly responseHeaders?: { readonly [x: string]: string } | undefined
+              readonly url?: string | undefined
             }
             readonly inputID?: SessionMessage.ID | undefined
             readonly cost?: Money.USD | undefined
