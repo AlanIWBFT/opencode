@@ -360,7 +360,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         OpenApi.annotations({
           identifier: "session.update",
           summary: "Update session",
-          description: "Update mutable session properties.",
+          description: "Update mutable session properties without loading the session directory. An empty title regenerates it using the directory's model configuration.",
         }),
       ),
     )

@@ -41,7 +41,7 @@ Returns: `{ data: Session.Info }`
 
 ## PATCH /api/session/{sessionID}
 
-Update mutable session properties.
+Update mutable session properties without loading the session directory. An empty title regenerates it using the directory's model configuration.
 
 Body:
 - `title?: string`

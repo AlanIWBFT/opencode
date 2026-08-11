@@ -1682,7 +1682,7 @@
             }
           }
         },
-        "description": "Update mutable session properties.",
+        "description": "Update mutable session properties without loading the session directory. An empty title regenerates it using the directory's model configuration.",
         "summary": "Update session",
         "requestBody": {
           "content": {
