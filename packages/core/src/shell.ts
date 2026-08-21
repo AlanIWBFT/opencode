@@ -31,6 +31,7 @@ import { FileRetention } from "./file-retention.js"
 import { Location } from "./location.js"
 import { Global } from "@opencode/util/global"
 import { PersistentPty } from "./persistent-pty.js"
+import { prepareWindowsPowerShell } from "./shell/recycle.js"
 import { ShellSelect } from "./shell/select.js"
 import type { ShellCreateBefore } from "@opencode/plugin/effect/shell"
 import { PluginHooks } from "./plugin/hooks.js"
@@ -995,7 +996,10 @@ const layer = () =>
           .pipe(Effect.mapError((cause) => new AppProcess.AppProcessError({ command: invocation.command, cause })))
 
         const id = Shell.ID.ascending()
-        const args = ShellSelect.args(invocation.shell, invocation.command)
+        const commandText = target.local && process.platform === "win32" && ShellSelect.ps(invocation.shell)
+          ? prepareWindowsPowerShell(invocation.command, invocation.env)
+          : invocation.command
+        const args = ShellSelect.args(invocation.shell, commandText)
         const file = path.join(outputDir, `${id}.out`)
 
         const info: Info = {

@@ -2033,7 +2033,7 @@ describe("ShellTool", () => {
     }),
   )
 
-  it.live("preserves a background command's non-zero exit", () =>
+  parity.live("delivers a background command's Unicode output and non-zero exit", () =>
     withTempDir((tmp) => {
       reset()
       return withSession(tmp.path, (registry) =>
@@ -2044,15 +2044,16 @@ describe("ShellTool", () => {
             Stream.runHead,
             Effect.forkScoped({ startImmediately: true }),
           )
+          const command = bodyExitCommand.replace("body", "后台完成")
           const settled = yield* executeTool(
             registry,
-            call({ command: bodyExitCommand, background: true }, "call-background-nonzero"),
+            call({ command, background: true }, "call-background-nonzero"),
           )
           const shellID = settled.metadata?.shellID
           expect(typeof shellID).toBe("string")
           expect((yield* Fiber.join(admitted)).valueOrUndefined?.data.item.payload).toMatchObject({
-            text: `<background-result kind="shell" id="${shellID}" state="completed" command="${bodyExitCommand}">\nbody\n\nExit code: 7\n</background-result>`,
-            description: bodyExitCommand,
+            text: `<background-result kind="shell" id="${shellID}" state="completed" command="${command}">\n后台完成\n\nExit code: 7\n</background-result>`,
+            description: command,
             metadata: {
               source: "shell",
               jobID: shellID,

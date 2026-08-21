@@ -59,7 +59,6 @@ describe("shell", () => {
     expect(ShellSelect.args("/bin/bash", "echo hi")).toEqual(["-c", "echo hi"])
     for (const shell of ["pwsh", "powershell", "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"])
       expect(ShellSelect.args(shell, "Write-Output hi")).toEqual([
-        "-NoLogo",
         "-NoProfile",
         "-NonInteractive",
         "-Command",

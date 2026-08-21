@@ -44,6 +44,9 @@ const description = (shell?: string, codeMode = false) =>
   [
     "Execute a shell command and return its output.",
     ...(shell ? [`Commands run on ${OS} using ${shell}.`] : []),
+    ...(process.platform === "win32" && shell && ShellSelect.ps(shell)
+      ? ["In local PowerShell, Remove-Item and its aliases recycle filesystem items. Other providers and external or nested commands are not intercepted. If recycling fails, stop and diagnose it. Permanent deletion requires verified targets, a reason to bypass recycling, and explicit user consent after explaining the exact targets and irreversibility."]
+      : []),
     "Quote file paths containing spaces or special characters.",
     "Prefer dedicated tools over shell commands when possible.",
     "When output is large, the full result is saved to a file and a truncated preview is returned.",
