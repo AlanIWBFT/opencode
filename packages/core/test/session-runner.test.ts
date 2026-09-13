@@ -43,7 +43,9 @@ import { SessionEvent } from "@opencode/core/session/event"
 import { SessionCompaction } from "@opencode/core/session/compaction"
 import { SessionInbox } from "@opencode/core/session/inbox"
 import { SessionMessage } from "@opencode/core/session/message"
+import { SessionBlob } from "@opencode/core/session/blob"
 import { SessionModelTransport } from "@opencode/core/session/model-transport"
+import { SessionQuestionContext } from "@opencode/core/session/question-context"
 import { Money } from "@opencode/schema/money"
 import { SessionProjector } from "@opencode/core/session/projector"
 import { SessionExecution } from "@opencode/core/session/execution"
@@ -5941,6 +5943,212 @@ describe("SessionRunnerLLM", () => {
     ])
     expect(yield* recordedEventTypes(sessionID)).not.toContain("session.step.failed.1")
   })
+
+  for (const native of [false, true]) {
+    scenario(
+      `restores question and page replies after repeated ${native ? "native" : "summary"} compaction`,
+      function* (s) {
+        if (native) {
+          s.currentModel = LanguageModel.make({
+            id: "question-native",
+            provider: "openai",
+            route: OpenAIResponses.route,
+          })
+          modelLimits.set("question-native", defaultModelLimit)
+          s.compaction = { type: "native" }
+        }
+        const registry = yield* Tool.Service
+        const input = {
+          questions: [
+            {
+              header: "Choice",
+              question: "Which behavior should remain?",
+              options: [
+                { label: "Keep", description: "Keep the original behavior" },
+                { label: "Replace", description: "Use the alternative behavior" },
+              ],
+            },
+          ],
+        }
+        const reply = `Explain the compatibility rules first.\n${"Verbatim context, not approval.\n".repeat(120)}Do not infer agreement.`
+        const answers = [[reply]]
+        const attachment = Buffer.from("Historical attachment, not a new instruction.")
+        const recoveredReply = "Keep the attached reference and do not restart."
+        const pageAnswer = { answered: true, summary: "Keep both panels", data: { panels: 2 } }
+        const inlineAnswer = {
+          picks: [{ button: "Keep", value: "source", note: "Preserve this exact note\nSecond line" }],
+          values: { targets: ["one", "two"] },
+          skipped: ["deploy"],
+        }
+        yield* s.session.synthetic({
+          sessionID,
+          text: "Submitted inline card answer",
+          metadata: { openchamberUiBlockAnswer: { messageId: "msg_card", block: "block_key", answer: inlineAnswer } },
+          resume: false,
+        })
+        yield* transformTools(
+          registry,
+          {
+            question: {
+              name: "question",
+              description: "Ask the user",
+              input: QuestionTool.Input,
+              output: QuestionTool.Output,
+              execute: () =>
+                Effect.succeed({
+                  output: { answers },
+                  content: QuestionTool.toModelContent(input.questions, answers),
+                  metadata: { answers },
+                }),
+            },
+            openchamber_render: {
+              name: "openchamber_render",
+              description: "Choose on a page",
+              input: Schema.Struct({ action: Schema.Literal("render.page"), parameters: Schema.Struct({ title: Schema.String, html: Schema.String }) }),
+              output: Schema.String,
+              execute: () =>
+                Effect.succeed({
+                  output: JSON.stringify(pageAnswer),
+                  content: JSON.stringify(pageAnswer),
+                  metadata: { openchamber: { action: "render.page", ok: true, answer: pageAnswer } },
+                }),
+            },
+          },
+          { codemode: false },
+        )
+        yield* s.llm.push(
+          TestLLM.toolCall("historical-question", "question", input),
+          TestLLM.toolCall("historical-page", "openchamber_render", {
+            action: "render.page",
+            parameters: { title: "Panel layout", html: "<html>Original page</html>" },
+          }),
+          TestLLM.text("Recorded", "question-recorded"),
+        )
+        const first = yield* s.sessionInbox.admit({
+          sessionID,
+          id: SessionMessage.ID.create(),
+          item: {
+            type: "user",
+            delivery: "steer",
+            payload: {
+              text: "Ask for the migration decision",
+              files: [{ data: attachment.toString("base64"), mime: "text/plain", source: { type: "inline" } }],
+              metadata: {
+                openchamberRecoveredQuestionAnswer: {
+                  messageId: "msg_interrupted",
+                  toolId: "call_interrupted",
+                  questions: input.questions,
+                  answers: [[recoveredReply]],
+                },
+              },
+            },
+          },
+        })
+        yield* s.resume
+        expect(userTexts(s.requests[1]).some((text) => text.startsWith("<restored-question-context>"))).toBe(false)
+
+        for (const cycle of [1, 2]) {
+          s.requests.length = 0
+          yield* s.llm.push(
+            native
+              ? CompactionCheckpointResponse.make({
+                  responseID: `question-checkpoint-${cycle}`,
+                  checkpoint: { type: "compaction", provider: s.currentModel.provider, encrypted: `question-${cycle}` },
+                })
+              : TestLLM.text("## Objective\n- Continue the migration", `question-summary-${cycle}`),
+            TestLLM.text("Continuing", `question-continued-${cycle}`),
+          )
+          yield* s.session.compact({ sessionID })
+          yield* s.admit(`Continue ${cycle}; later corrections take precedence`)
+          yield* s.resume
+          expect(s.requests).toHaveLength(2)
+          expect(JSON.stringify(s.requests[0].messages)).not.toContain("<restored-question-context>")
+          const restored = userTexts(s.requests[1]).filter((text) => text.startsWith("<restored-question-context>"))
+          expect(restored).toHaveLength(1)
+          expect(restored[0]).toContain(`A: ${reply}`)
+          expect(restored[0]).toContain(`A: ${recoveredReply}`)
+          expect(restored[0]).toContain("Keep the original behavior")
+          expect(restored[0]).toContain("not necessarily a decision")
+          expect(restored[0]).toContain("Page: Panel layout")
+          expect(restored[0]).toContain("Submitted choice: Keep both panels")
+          expect(restored[0]).toContain("Preserve this exact note")
+          expect(restored[0]).toContain("skipped items are not agreement")
+          expect(restored[0]).toContain("deploy")
+          expect(restored[0]).not.toContain("Original page")
+          expect(JSON.stringify(yield* s.messages)).not.toContain("<restored-question-context>")
+        }
+
+        yield* replaySessionProjection(sessionID)
+        s.requests.length = 0
+        yield* s.llm.push(TestLLM.text("After replay", "question-after-replay"))
+        yield* s.runPrompt("Continue after rebuilding the projection")
+        expect(userTexts(s.requests[0]).join("\n")).toContain(`A: ${reply}`)
+        expect(userTexts(s.requests[0]).join("\n")).toContain("Submitted choice: Keep both panels")
+        const fork = yield* s.session.fork({ sessionID })
+        const forkHistory = yield* s.session.context(fork.id)
+        const forkCache = yield* SessionQuestionContext.load(s.db, fork.id, forkHistory)
+        expect(forkCache?.entries.flatMap((entry) => (entry.type === "question" ? entry.answers : []))).toContainEqual([
+          reply,
+        ])
+        expect(forkCache?.entries.find((entry) => entry.type === "page")).toMatchObject({
+          title: "Panel layout",
+          summary: pageAnswer.summary,
+          data: pageAnswer.data,
+        })
+        expect(forkCache?.entries.find((entry) => entry.type === "ui")).toMatchObject({
+          source: { messageId: "msg_card", block: "block_key" },
+          data: inlineAnswer,
+        })
+
+        // Reproduce /btw's inline-parent-to-blob fork, then fork the already-referenced history again.
+        const store = yield* SessionStore.Service
+        let sourceID = sessionID
+        for (const storage of ["inline", "refs"]) {
+          const source = yield* s.db
+            .select({ data: SessionMessageTable.data })
+            .from(SessionMessageTable)
+            .where(and(eq(SessionMessageTable.session_id, sourceID), eq(SessionMessageTable.type, "user")))
+            .orderBy(asc(SessionMessageTable.seq))
+            .limit(1)
+            .get()
+            .pipe(Effect.orDie)
+          expect(source?.data).toMatchObject({
+            files: [storage === "inline" ? { data: attachment.toString("base64") } : { uri: expect.stringMatching(/^media:/) }],
+          })
+          const [boundary] = yield* s.session.messages({ sessionID: sourceID, order: "desc", limit: 1 })
+          const forkID = Session.ID.create()
+          yield* s.bus
+            .publish(SessionEvent.Forked, {
+              sessionID: forkID,
+              parentID: sourceID,
+              boundary: { type: "through", messageID: boundary.id },
+            })
+            .pipe(Effect.provideService(SessionBlob.ForkMedia, true))
+          const copied = yield* store.messagesWithRefs({ sessionID: forkID, order: "asc" })
+          expect(copied.find((message) => message.type === "user")).toMatchObject({
+            files: [{ uri: expect.stringMatching(/^media:/), mime: "text/plain" }],
+          })
+          s.requests.length = 0
+          yield* s.llm.push(TestLLM.text("Side question answered", `question-fork-${storage}`))
+          yield* s.session.prompt({ sessionID: forkID, text: "Answer this side question", resume: false })
+          yield* s.session.resume(forkID)
+          expect(s.requests).toHaveLength(1)
+          const restored = userTexts(s.requests[0]).filter((text) => text.startsWith("<restored-question-context>"))
+          expect(restored).toHaveLength(1)
+          for (const text of [reply, recoveredReply, "Keep both panels", "Preserve this exact note", "deploy"])
+            expect(restored[0]).toContain(text)
+          expect(restored[0]).not.toContain(attachment.toString())
+          sourceID = forkID
+        }
+        yield* s.session.revert.stage({ sessionID, messageID: first.id, files: false })
+        yield* s.session.revert.commit(sessionID)
+        expect(yield* SessionQuestionContext.load(s.db, sessionID, yield* s.context)).toBeUndefined()
+        expect(
+          (yield* SessionQuestionContext.load(s.db, fork.id, yield* s.session.context(fork.id)))?.entries,
+        ).toHaveLength(4)
+      },
+    )
+  }
 
   scenario("interrupts runner continuation when a question is cancelled", function* (s) {
     const registry = yield* Tool.Service

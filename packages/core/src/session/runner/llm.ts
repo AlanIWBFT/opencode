@@ -41,6 +41,8 @@ import { Plugin } from "../../plugin.js"
 import { PluginHooks } from "../../plugin/hooks.js"
 import { MAX_STEPS_PROMPT } from "./max-steps.js"
 import { OpenAITurnState } from "../openai-turn-state.js"
+import { SessionQuestionContext } from "../question-context.js"
+import { Token } from "../../util/token.js"
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
@@ -73,6 +75,7 @@ const layer = Layer.effect(
     const drain = Effect.fn("SessionRunner.drain", { root: true })(function* (input: DrainInput) {
       const turnState = yield* OpenAITurnState.Current
       const sessionID = input.sessionID
+      const questionContext: { current?: SessionQuestionContext.Cache } = {}
       const promotable = input.promotable ?? "input"
       let at: Position = input.at ?? { _tag: "Fresh", forced: false }
       // The step allowance. `at` carries it for a handoff: a mid-turn reset to step 1 always runs
@@ -223,7 +226,7 @@ const layer = Layer.effect(
       while (true) {
         const next = yield* advanceToStep()
         if (next._tag !== "Ready") return next
-        const continuing = yield* runStep(next.context, step, input.interruption)
+        const continuing = yield* runStep(next.context, step, input.interruption, questionContext)
         step++
         at = continuing ? { _tag: "Continue", step } : { _tag: "BetweenTurns" }
         entering = false
@@ -244,6 +247,7 @@ const layer = Layer.effect(
       first: SessionContext.Loaded,
       step: number,
       interruption: DrainInput["interruption"],
+      questionContext: { current?: SessionQuestionContext.Cache },
     ) {
       const sessionID = first.session.id
       let assistantMessageID = SessionMessage.ID.create()
@@ -272,6 +276,21 @@ const layer = Layer.effect(
           initial: loaded.initial,
           messages: loaded.messages,
         })
+        questionContext.current = yield* SessionQuestionContext.load(
+          db,
+          sessionID,
+          loaded.messages,
+          questionContext.current,
+        )
+        const restored = SessionQuestionContext.messages(questionContext.current, transcript.messages)
+        const messages = [...restored, ...transcript.messages]
+        const inputTokens = { ...estimate }
+        // Later provider measurements already include the restored context; the first request must budget it.
+        if (inputTokens.measured === 0)
+          inputTokens.estimated += restored.reduce(
+            (sum, message) => sum + message.content.reduce((total, part) => total + (part.type === "text" ? Token.estimate(part.text) : 0), 0),
+            0,
+          )
         const prepared = yield* context.request
           .primary({
             session: loaded.session,
@@ -279,13 +298,11 @@ const layer = Layer.effect(
             model: loaded.model,
             tools: loaded.tools,
             system: transcript.system,
-            messages: stepLimitReached
-              ? [...transcript.messages, Message.assistant(MAX_STEPS_PROMPT)]
-              : transcript.messages,
+            messages: stepLimitReached ? [...messages, Message.assistant(MAX_STEPS_PROMPT)] : messages,
             // Keep tool definitions on the final Step to preserve the provider's cached prefix.
             toolChoice: stepLimitReached ? "none" : undefined,
             webSocket: "session",
-            inputTokens: estimate,
+            inputTokens,
           })
           .pipe(
             // The hook event holds every message from before images are bounded, screenshots included, and is a separate
