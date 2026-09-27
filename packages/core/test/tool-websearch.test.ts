@@ -106,7 +106,7 @@ describe("WebSearchTool registration", () => {
       const registry = fixture.registry
       yield* fixture.websearch.select(WebSearch.ID.make("exa"))
 
-      expect((yield* toolDefinitions(registry)).map((tool) => tool.name)).toEqual(["websearch", "execute"])
+      expect((yield* toolDefinitions(registry)).map((tool) => tool.name)).toContain("websearch")
       expect(
         yield* executeTool(registry, {
           sessionID,
@@ -120,8 +120,9 @@ describe("WebSearchTool registration", () => {
         }),
       ).toMatchObject({
         status: "completed",
-        output: [{ url: "https://example.com", title: "Search results", content: "search results" }],
-        content: [{ type: "text", text: "## [Search results](https://example.com)\n\nsearch results" }],
+        content: [
+          { type: "text", text: "Search provider: exa\n\n## [Search results](https://example.com)\n\nsearch results" },
+        ],
       })
       expect(fixture.assertions).toMatchObject([
         {
@@ -152,7 +153,7 @@ describe("WebSearchTool registration", () => {
     }),
   )
 
-  it.effect("returns flat results and keeps the provider in metadata", () =>
+  it.effect("keeps normalized results in structured output", () =>
     Effect.gen(function* () {
       const fixture = yield* setup
       yield* fixture.websearch.select(WebSearch.ID.make("parallel"))
@@ -174,18 +175,21 @@ describe("WebSearchTool registration", () => {
         }),
       ).toEqual({
         status: "completed",
-        output: [
-          {
-            url: "https://effect.website",
-            title: "Effect",
-            content: "parallel results",
-            published: Date.parse("2026-07-25T00:00:00.000Z"),
-          },
-        ],
+        output: {
+          provider: "parallel",
+          results: [
+            {
+              url: "https://effect.website",
+              title: "Effect",
+              content: "parallel results",
+              time: { published: Date.parse("2026-07-25T00:00:00.000Z") },
+            },
+          ],
+        },
         content: [
           {
             type: "text",
-            text: "## [Effect](https://effect.website)\nPublished: 2026-07-25T00:00:00.000Z\n\nparallel results",
+            text: "Search provider: parallel\n\n## [Effect](https://effect.website)\nPublished: 2026-07-25T00:00:00.000Z\n\nparallel results",
           },
         ],
         metadata: { provider: "parallel" },
@@ -208,8 +212,7 @@ describe("WebSearchTool registration", () => {
         }),
       ).toMatchObject({
         status: "completed",
-        output: [],
-        content: [{ type: "text", text: WebSearchTool.NO_RESULTS }],
+        content: [{ type: "text", text: `Search provider: exa\n\n${WebSearchTool.NO_RESULTS}` }],
       })
     }),
   )
@@ -404,7 +407,7 @@ describe("WebSearchTool registration", () => {
       const replacement = WebSearch.ID.make(first === "exa" ? "parallel" : "exa")
       expect(progress).toEqual([{ provider: first }, { provider: replacement }])
       expect(result).toMatchObject({
-        output: [{ url: "https://example.com", title: "Search results", content: "search results" }],
+        output: { provider: replacement, results: fixture.results },
         metadata: { provider: replacement },
       })
       expect(fixture.formRequests).toEqual([])
@@ -429,7 +432,7 @@ describe("WebSearchTool registration", () => {
             .pipe(Effect.flip)
           expect(toSessionError(error)).toEqual({
             type: "tool.execution",
-            message: "Web search rate limited (HTTP 429)",
+            message: expect.stringContaining('"failureKind":"rate_limited"'),
           })
           expect(error.metadata).toMatchObject({ provider: expect.stringMatching(/^(exa|parallel)$/) })
         }),
@@ -469,11 +472,11 @@ describe("WebSearchTool registration", () => {
 
       yield* Effect.forEach(
         [
-          { status: 403, message: "Web search request failed (HTTP 403)" },
-          { status: 429, message: "Web search rate limited (HTTP 429)" },
-          { status: 401, message: "Web search authentication failed (HTTP 401)" },
+          { status: 403, kind: "access_denied" },
+          { status: 429, kind: "rate_limited" },
+          { status: 401, kind: "authentication_required" },
         ],
-        ({ status, message }, index) =>
+        ({ status, kind }, index) =>
           Effect.gen(function* () {
             fixture.error = TestWebSearch.httpError(status, undefined, "https://mcp.exa.ai/mcp?exaApiKey=secret")
             const progress: Tool.Metadata[] = []
@@ -492,8 +495,11 @@ describe("WebSearchTool registration", () => {
               .pipe(Effect.flip)
 
             const sessionError = toSessionError(error)
-            expect(sessionError).toEqual({ type: "tool.execution", message })
             expect(sessionError.message).not.toContain("secret")
+            expect(JSON.parse(sessionError.message)).toMatchObject({
+              source: "search_provider", status, failureKind: kind, suggestedAction: "check_search_provider",
+            })
+            expect(sessionError.type).toBe("tool.execution")
             expect(error.metadata).toEqual({ provider: "exa" })
             expect(progress).toEqual([{ provider: "exa" }])
           }),

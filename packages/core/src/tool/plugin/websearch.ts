@@ -9,31 +9,29 @@ import { Form } from "../../form.js"
 import { Permission } from "../../permission.js"
 import { WebSearch } from "../../websearch.js"
 import { WebSearchMcp } from "../../plugin/websearch/mcp.js"
+import { WebDiagnostic } from "../web-diagnostic.js"
 
 export const name = "websearch"
 export const NO_RESULTS = "No search results found. Please try a different query."
 const providerSelectionLock = Semaphore.makeUnsafe(1)
-const httpErrors = new Map([
-  [429, "Web search rate limited (HTTP 429)"],
-  [401, "Web search authentication failed (HTTP 401)"],
-])
 
 export const description = `Search the web using the user's selected search integration. Use this for current information beyond knowledge cutoff.
+
+Describe the pages and evidence you want in natural language, especially with Exa. Optional search controls are currently supported by Exa; unsupported controls return an error rather than being ignored. Results are candidate sources, not verified claims. Open promising URLs with webfetch and verify context; refine the query when results do not answer the question.
+
+When needed, such as when a page requires login or blocks access with browser verification, use an available Web/browser tool (such as openchamber_web) to browse the page. If the page requires login in that tool, ask the user to sign in before continuing.
 
 The current year is ${new Date().getFullYear()}. Use this year when searching for recent information or current events.`
 
 export const Input = Schema.Struct({
   query: Schema.String.annotate({ description: "Websearch query" }),
+  ...WebSearch.Options.fields,
 })
 
-const Output = Schema.Array(
-  Schema.Struct({
-    url: WebSearch.Result.fields.url,
-    title: WebSearch.Result.fields.title,
-    published: WebSearch.Result.fields.time.fields.published,
-    content: WebSearch.Result.fields.content,
-  }),
-)
+const Output = Schema.Struct({
+  provider: WebSearch.ID,
+  results: Schema.Array(WebSearch.Result),
+})
 export const Plugin = {
   id: "opencode.tool.websearch",
   effect: Effect.fn("WebSearchTool.Plugin")(function* (ctx: Context) {
@@ -151,27 +149,36 @@ export const Plugin = {
                     )
                 }),
               )
-              const output = result.results.map((hit) => ({
-                url: hit.url,
-                ...(hit.title === undefined ? {} : { title: hit.title }),
-                ...(hit.content === undefined ? {} : { content: hit.content }),
-                ...(hit.time.published === undefined ? {} : { published: hit.time.published }),
-              }))
-              const content = result.results.length
-                ? result.results
+              const output = {
+                provider: result.providerID,
+                results: result.results,
+              }
+              const content = output.results.length
+                ? output.results
                     .map((result) => {
                       const title = result.title ?? result.url
                       const published = result.time.published
                         ? `\nPublished: ${new Date(result.time.published).toISOString()}`
                         : ""
-                      return `## [${title}](${result.url})${published}${result.content ? `\n\n${result.content}` : ""}`
+                      const kind = result.contentKind
+                        ? `\nContent: ${result.contentKind} (excerpt, not the complete page)`
+                        : ""
+                      return `## [${title}](${result.url})${published}${kind}${result.content ? `\n\n${result.content}` : ""}`
                     })
                     .join("\n\n")
                 : NO_RESULTS
-              return { output, content, metadata: { provider: result.providerID } }
+              return {
+                output,
+                content: `Search provider: ${output.provider}\n\n${content}`,
+                metadata: { provider: output.provider },
+              }
             }).pipe(
               Effect.mapError((error) => {
                 const fallback = `Unable to search the web for ${input.query}`
+                if (Schema.is(WebSearch.UnsupportedOptionsError)(error))
+                  return new ToolFailure({
+                    message: `${error.providerID} does not support: ${error.options.join(", ")}. Remove those options or select Exa.`,
+                  })
                 if (!Schema.is(WebSearch.RequestError)(error)) return new ToolFailure({ message: fallback, error })
                 const status = HttpClientError.isHttpClientError(error.cause) ? error.cause.response?.status : undefined
                 return new ToolFailure({
@@ -179,8 +186,11 @@ export const Plugin = {
                     ? `Web search failed: ${error.cause.message}`
                     : status === undefined
                       ? fallback
-                      : (httpErrors.get(status) ?? `Web search request failed (HTTP ${status})`),
-                  error,
+                      : WebDiagnostic.message(WebDiagnostic.diagnose({
+                          source: "search_provider", status,
+                          headers: HttpClientError.isHttpClientError(error.cause) ? error.cause.response?.headers ?? {} : {},
+                        })),
+                  error: status === undefined ? error : undefined,
                   metadata: { provider: error.providerID },
                 })
               }),

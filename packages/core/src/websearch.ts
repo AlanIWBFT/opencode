@@ -22,6 +22,7 @@ export { Event } from "@opencode/schema/websearch"
 export const Input = WebSearch.Input
 export type Input = WebSearch.Input
 export type ProviderInput = WebSearch.ProviderInput
+export const Options = WebSearch.Options
 
 export const Result = WebSearch.Result
 export type Result = WebSearch.Result
@@ -53,7 +54,20 @@ export class RequestError extends Schema.TaggedError<RequestError>()("WebSearch.
   cause: Schema.Defect(),
 }) {}
 
-export type Error = ProviderRequiredError | ProviderNotFoundError | DisabledError | RequestError
+export class UnsupportedOptionsError extends Schema.TaggedError<UnsupportedOptionsError>()(
+  "WebSearch.UnsupportedOptions",
+  {
+    providerID: ID,
+    options: Schema.Array(Schema.String),
+  },
+) {}
+
+export type Error =
+  | ProviderRequiredError
+  | ProviderNotFoundError
+  | DisabledError
+  | RequestError
+  | UnsupportedOptionsError
 
 export interface Interface extends State.Transformable<Editor> {
   readonly available: () => Effect.Effect<boolean>
@@ -107,6 +121,7 @@ const layer = Layer.effect(
       Array.from(data.providers.values(), (provider) => ({
         id: provider.id,
         name: provider.name,
+        ...(provider.options && { options: provider.options }),
       })).toSorted((a, b) => a.name.localeCompare(b.name))
 
     const state = State.create<Data, Editor>({
@@ -142,15 +157,15 @@ const layer = Layer.effect(
       return Option.getOrUndefined(decoded)
     })
 
-    const randomProvider = (now: number, affinity: { provider?: ID }, attempted?: Set<ID>) => {
+    const randomProvider = (now: number, affinity: { provider?: ID }, accepts: (provider: Provider) => boolean, attempted?: Set<ID>) => {
       const providers = state.get().providers
       cooldowns.forEach((cooldown, id) => {
         if (cooldown.until <= now || !providers.has(id)) cooldowns.delete(id)
       })
       const current = affinity.provider === undefined ? undefined : providers.get(affinity.provider)
-      if (current && !cooldowns.has(current.id) && !attempted?.has(current.id)) return current
+      if (current && accepts(current) && !cooldowns.has(current.id) && !attempted?.has(current.id)) return current
       const available = Array.from(providers.values()).filter(
-        (provider) => !cooldowns.has(provider.id) && !attempted?.has(provider.id),
+        (provider) => accepts(provider) && !cooldowns.has(provider.id) && !attempted?.has(provider.id),
       )
       const provider = available[Math.floor(Math.random() * available.length)]
       if (provider) affinity.provider = provider.id
@@ -188,26 +203,30 @@ const layer = Layer.effect(
         yield* kv.set(ProviderKey, selection)
       }),
       query: Effect.fn("WebSearch.query")(function* (input, options) {
-        const choice = input.providerID ? undefined : yield* selection()
-        let provider = input.providerID
-          ? yield* requireProvider(state.get().providers, input.providerID)
+        const { providerID, ...query } = input
+        const choice = providerID ? undefined : yield* selection()
+        let provider = providerID
+          ? yield* requireProvider(state.get().providers, providerID)
           : yield* defaultProvider(choice)
         if (!provider) return yield* new ProviderRequiredError()
+        const requested = Object.entries(query).filter(([key, value]) => key !== "query" && value !== undefined).map(([key]) => key)
+        const unsupported = (provider: Provider) => requested.filter((key) => !provider.options?.some((option) => option === key))
+        const accepts = (provider: Provider) => unsupported(provider).length === 0
         // Keep the cell for this query so deletion/movement cannot reinsert an in-flight session's entry.
         const affinity = preferred.get(options?.sessionID) ?? { provider: undefined }
         if (choice === "random") {
           preferred.set(options?.sessionID, affinity)
-          provider = randomProvider(yield* Clock.currentTimeMillis, affinity) ?? provider
+          provider = randomProvider(yield* Clock.currentTimeMillis, affinity, accepts) ?? Array.from(state.get().providers.values()).find(accepts) ?? provider
         }
+        const missing = unsupported(provider)
+        if (missing.length) return yield* new UnsupportedOptionsError({ providerID: provider.id, options: missing })
         const attempted = new Set<ID>()
         while (true) {
           if (options?.onProvider) yield* options.onProvider({ id: provider.id, name: provider.name })
           let cooldown = choice === "random" ? cooldowns.get(provider.id) : undefined
           if (!cooldown || cooldown.until <= (yield* Clock.currentTimeMillis)) {
             attempted.add(provider.id)
-            const result = yield* provider
-              .execute({ query: input.query })
-              .pipe(Effect.flatMap(decodeResults), Effect.result)
+            const result = yield* provider.execute(query).pipe(Effect.flatMap(decodeResults), Effect.result)
             if (result._tag === "Success") return new Response({ providerID: provider.id, results: result.success })
             const cause = result.failure
             const error = new RequestError({ providerID: provider.id, cause })
@@ -217,7 +236,7 @@ const layer = Layer.effect(
             cooldown = { until, error }
             cooldowns.set(provider.id, cooldown)
           }
-          provider = randomProvider(yield* Clock.currentTimeMillis, affinity, attempted)
+          provider = randomProvider(yield* Clock.currentTimeMillis, affinity, accepts, attempted)
           if (!provider) return yield* cooldown.error
         }
       }),

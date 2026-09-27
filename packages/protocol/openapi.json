@@ -17384,6 +17384,37 @@
                   "query": {
                     "type": "string"
                   },
+                  "numResults": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "includeDomains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 20
+                  },
+                  "excludeDomains": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 20
+                  },
+                  "highlightsQuery": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "maxCharacters": {
+                    "type": "integer",
+                    "minimum": 200,
+                    "maximum": 8000
+                  },
                   "providerID": {
                     "$ref": "#/components/schemas/WebSearch.ID"
                   }
@@ -29046,6 +29077,10 @@
       "WebSearch.ID": {
         "type": "string"
       },
+      "WebSearch.OptionName": {
+        "type": "string",
+        "enum": ["numResults", "includeDomains", "excludeDomains", "highlightsQuery", "maxCharacters"]
+      },
       "WebSearch.Provider": {
         "type": "object",
         "properties": {
@@ -29054,6 +29089,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebSearch.OptionName"
+            }
           }
         },
         "required": ["id", "name"],
@@ -29086,6 +29127,10 @@
           },
           "content": {
             "type": "string"
+          },
+          "contentKind": {
+            "type": "string",
+            "enum": ["highlights", "text-preview"]
           },
           "time": {
             "type": "object",

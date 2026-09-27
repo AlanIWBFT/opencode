@@ -15,7 +15,7 @@ const it = testEffect(TestWebSearch.layer)
 const firstSession = Session.ID.make("ses_search_first")
 const secondSession = Session.ID.make("ses_search_second")
 
-const register = (id: string) =>
+const register = (id: string, options?: WebSearch.Provider["options"]) =>
   Effect.gen(function* () {
     const websearch = yield* WebSearch.Service
     const providerID = WebSearch.ID.make(id)
@@ -25,6 +25,7 @@ const register = (id: string) =>
       editor.add({
         id: providerID,
         name: id.toUpperCase(),
+        options,
         execute: (input) =>
           Effect.gen(function* () {
             calls.push(input)
@@ -154,6 +155,24 @@ describe("WebSearch", () => {
       expect((yield* websearch.query({ query: "canonical" })).providerID).toBe(first.providerID)
     }),
   )
+  it.effect("keeps filters when selecting a random provider and when every compatible provider is cooling down", () =>
+    Effect.gen(function* () {
+      const plain = yield* register("parallel")
+      const websearch = yield* WebSearch.Service
+      yield* websearch.select("random")
+      yield* websearch.query({ query: "seed" })
+      const filtered = yield* register("exa", ["includeDomains"])
+      const input = { query: "filtered", includeDomains: ["example.org"] }
+      expect((yield* websearch.query(input)).providerID).toBe(filtered.providerID)
+      filtered.failure.cause = TestWebSearch.httpError()
+      for (const query of ["limited", "cooling"]) {
+        expect(yield* websearch.query({ ...input, query }).pipe(Effect.flip)).toMatchObject({ _tag: "WebSearch.Request", providerID: filtered.providerID })
+      }
+      expect(filtered.calls).toEqual([input, { ...input, query: "limited" }])
+      expect(plain.calls).toEqual([{ query: "seed" }])
+    }),
+  )
+
   it.effect("fails over on rate limits with random and keeps the replacement after cooldown", () =>
     Effect.gen(function* () {
       const exa = yield* register("exa")

@@ -421,7 +421,20 @@ export type VcsBranchList = Array<string>
 
 export type WebSearchID = string
 
-export type WebSearchResult = { url: string; title?: string; content?: string; time: { published?: number } }
+export type WebSearchOptionName =
+  | "numResults"
+  | "includeDomains"
+  | "excludeDomains"
+  | "highlightsQuery"
+  | "maxCharacters"
+
+export type WebSearchResult = {
+  url: string
+  title?: string
+  content?: string
+  contentKind?: "highlights" | "text-preview"
+  time: { published?: number }
+}
 
 export type UsageLimitsMeter = { percent: number; limited: boolean; resetsAt: number }
 
@@ -1084,7 +1097,7 @@ export type PushBell = { level: PushLevel; until?: number }
 
 export type VcsInfo = { provider?: string; branch: VcsBranch }
 
-export type WebSearchProvider = { id: WebSearchID; name: string }
+export type WebSearchProvider = { id: WebSearchID; name: string; options?: Array<WebSearchOptionName> }
 
 export type UsageLimitsGo = { rolling: UsageLimitsMeter; weekly: UsageLimitsMeter; monthly: UsageLimitsMeter }
 
@@ -5272,6 +5285,11 @@ export type WebsearchProvidersOutput = { location: LocationPublicRef; data: Arra
 export type WebsearchQueryInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
   readonly query: string
+  readonly numResults?: number | undefined
+  readonly includeDomains?: ReadonlyArray<string> | undefined
+  readonly excludeDomains?: ReadonlyArray<string> | undefined
+  readonly highlightsQuery?: string | undefined
+  readonly maxCharacters?: number | undefined
   readonly providerID?: string | undefined
 }
 
