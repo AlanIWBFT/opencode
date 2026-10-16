@@ -206,16 +206,23 @@ export const make = Effect.fn("SessionInbox.make")(function* () {
     readonly id: SessionMessage.ID
     readonly sessionID: SessionSchema.ID
     readonly item: Item & { readonly type: Type }
+    readonly revertTo?: SessionMessage.ID
   }) {
     const existing = yield* reconcile({ ...request, type: request.item.type, delivery: request.item.delivery })
     if (existing !== undefined) return existing
-    const admitted = yield* bus
-      .publish(SessionEvent.InboxEnqueued, {
-        inboxID: request.id,
-        sessionID: request.sessionID,
-        item: request.item,
-      })
-      .pipe(
+    const enqueued = {
+      inboxID: request.id,
+      sessionID: request.sessionID,
+      item: request.item,
+    }
+    const admitted = yield* (request.revertTo
+      ? bus
+          .publishAll([
+            [SessionEvent.RevertEvent.Committed, { sessionID: request.sessionID, to: request.revertTo }],
+            [SessionEvent.InboxEnqueued, enqueued],
+          ])
+          .pipe(Effect.map((events) => events[1]))
+      : bus.publish(SessionEvent.InboxEnqueued, enqueued)).pipe(
         Effect.map((event) =>
           Info.make({
             id: request.id,
@@ -498,6 +505,7 @@ export type Prompt = {
   readonly id: SessionMessage.ID
   readonly type: "user" | "synthetic"
   readonly delivery: Delivery
+  readonly context?: UserPayload["context"]
 }
 
 /** A pending control the runner handles itself; only a move's payload is read. */
@@ -590,8 +598,32 @@ const publish = Effect.fn("SessionInbox.publish")(function* (
 ) {
   yield* Effect.forEach(
     items,
-    (item) =>
-      bus
+    (item) => {
+      const context = item.context
+      if (context?.length) {
+        // Context stays inside its owning inbox item until delivery. Queue,
+        // steer and cancellation therefore cannot split it from the prompt.
+        const contexts = context.map((payload) => ({ id: SessionMessage.ID.create(), payload }))
+        const events = contexts.flatMap((context) => [
+          [
+            SessionEvent.InboxEnqueued,
+            {
+              sessionID,
+              inboxID: context.id,
+              item: { type: "synthetic", payload: context.payload, delivery: item.delivery },
+            },
+          ] as const,
+          [SessionEvent.InboxDelivered, { sessionID, inboxID: context.id }] as const,
+        ])
+        return bus
+          .publishAll([
+            events[0],
+            ...events.slice(1),
+            [SessionEvent.InboxDelivered, { sessionID, inboxID: item.id }],
+          ])
+          .pipe(Effect.asVoid)
+      }
+      return bus
         .publish(SessionEvent.InboxDelivered, {
           sessionID,
           inboxID: item.id,
@@ -605,7 +637,8 @@ const publish = Effect.fn("SessionInbox.publish")(function* (
                 )
               : Effect.die(defect),
           ),
-        ),
+        )
+    },
     { discard: true },
   )
   return items.length
@@ -659,5 +692,10 @@ const promotion = (
 ): Promotion => {
   if (row.type === "move") return { id: row.id, type: "move", delivery: row.delivery, payload: decodeMove(row.payload) }
   if (row.type === "compaction") return { id: row.id, type: "compaction", delivery: row.delivery }
+  if (row.type === "user") return {
+    id: row.id, type: row.type, delivery: row.delivery,
+    // The planner needs only the id and delivery; decode stored context only if this prompt is promoted.
+    get context() { return decodeStoredUser(row.payload).context },
+  }
   return { id: row.id, type: row.type, delivery: row.delivery }
 }

@@ -7,6 +7,7 @@ Run a named command in the session. Most commands send a prompt, so like session
 Body:
 - `name: string`
 - `text: string` The command's arguments.
+- `context?: Prompt.Context[]`
 - `files?: PromptInput.FileAttachment[]`
 - `agents?: Prompt.AgentAttachment[]`
 - `skills?: PromptInput.SkillAttachment[]`
@@ -17,6 +18,7 @@ Returns: nothing
 ## Types
 
 - `Prompt.AgentAttachment`: `{ name: string; mention?: Prompt.Mention }` An agent @-mentioned in the prompt, such as @explore, to suggest the model use it. Only the @name in text reaches the model; this records which agent it names and doesn't change the session's own agent.
+- `Prompt.Context`: `{ text: string; description?: string; metadata?: Record<string, unknown> }`
 - `Prompt.FileSource`: `{ type: "inline" } | { type: "uri"; uri: string }`
 - `Prompt.Mention`: `{ start: number; end: number; text: string }`
 - `PromptInput.FileAttachment`: `{ uri: string; source?: Prompt.FileSource; name?: string; description?: string; mention?: Prompt.Mention }`

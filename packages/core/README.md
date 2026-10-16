@@ -24,6 +24,19 @@ including question excerpts and truncation markers. Only answered late pages are
 recovered. Shared-page replies remain explicitly unverified third-party data, never
 user instructions or approval.
 
+`session.prompt` and prompt-producing commands accept `context`, an ordered
+array of background text, descriptions and JSON metadata. Preparation validates
+the prompt before committing a staged revert. Revert commit and admission share
+one `Bus.publishAll` transaction, so rejected admission preserves the old history.
+
+Context is stored inside the user inbox payload. Queue/steer changes and
+cancellation apply to that single item. Promotion creates synthetic messages
+in context order followed by the user message in one transaction, with
+server-assigned context message IDs. Model execution cannot observe half of
+that delivery. Repeating the user message ID preserves the original admission
+and does not regenerate its context. Standalone synthetic inputs remain available
+for independent notifications and compaction restoration.
+
 ## Web research tools
 
 `websearch` accepts a natural-language `query` and optional `numResults` (1–20),

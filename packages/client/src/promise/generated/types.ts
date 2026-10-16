@@ -93,6 +93,8 @@ export type SkillID = string
 
 export type SkillName = string
 
+export type PromptContext = { text: string; description?: string; metadata?: { [x: string]: JsonValue } }
+
 export type SessionInboxDelivery = "steer" | "queue"
 
 export type SessionInboxSyntheticPayload = { text: string; description?: string; metadata?: { [x: string]: JsonValue } }
@@ -1239,6 +1241,7 @@ export type SessionInboxUserPayload = {
   files?: Array<PromptFileAttachment>
   agents?: Array<PromptAgentAttachment>
   skills?: Array<PromptSkillAttachment>
+  context?: Array<PromptContext>
   metadata?: { [x: string]: JsonValue }
 }
 
@@ -1258,6 +1261,7 @@ export type SessionInboxUserPayload1 = {
   files?: Array<PromptFileAttachment>
   agents?: Array<PromptAgentAttachment>
   skills?: Array<PromptSkillAttachment>
+  context?: Array<PromptContext>
   metadata?: { [x: string]: any }
 }
 
@@ -3738,6 +3742,13 @@ export type SessionPromptInput = {
   readonly sessionID: string
   readonly id?: string | null | undefined
   readonly text: string
+  readonly context?:
+    | ReadonlyArray<{
+        readonly text: string
+        readonly description?: string
+        readonly metadata?: { readonly [x: string]: JsonValue }
+      }>
+    | undefined
   readonly files?:
     | ReadonlyArray<{
         readonly uri: string
@@ -3770,6 +3781,13 @@ export type SessionCommandInput = {
   readonly sessionID: string
   readonly name: string
   readonly text: string
+  readonly context?:
+    | ReadonlyArray<{
+        readonly text: string
+        readonly description?: string
+        readonly metadata?: { readonly [x: string]: JsonValue }
+      }>
+    | undefined
   readonly files?:
     | ReadonlyArray<{
         readonly uri: string

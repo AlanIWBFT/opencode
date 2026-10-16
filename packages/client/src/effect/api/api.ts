@@ -11,6 +11,7 @@ import type { Model } from "@opencode/schema/model"
 import type { Permission } from "@opencode/schema/permission"
 import type { SessionMessage } from "@opencode/schema/session-message"
 import type { SessionInbox } from "@opencode/schema/session-inbox"
+import type { Schema } from "effect"
 import type { PromptInput } from "@opencode/schema/prompt-input"
 import type { AgentAttachment } from "@opencode/schema/prompt"
 import type { FileDiff } from "@opencode/schema/file-diff"
@@ -19,7 +20,6 @@ import type { Form } from "@opencode/schema/form"
 import type { DateTime } from "effect"
 import type { Skill } from "@opencode/schema/skill"
 import type { InstructionEntry } from "@opencode/schema/instruction-entry"
-import type { Schema } from "effect"
 import type { Event } from "@opencode/schema/event"
 import type { EventLog } from "@opencode/schema/event-log"
 import type { SessionEvent } from "@opencode/schema/session-event"
@@ -211,6 +211,13 @@ export type SessionPromptInput = {
   readonly sessionID: Session.ID
   readonly id?: SessionMessage.ID | undefined
   readonly text: string
+  readonly context?:
+    | ReadonlyArray<{
+        readonly text: string
+        readonly description?: string | undefined
+        readonly metadata?: { readonly [x: string]: Schema.Json } | undefined
+      }>
+    | undefined
   readonly files?: ReadonlyArray<PromptInput.FileAttachment> | undefined
   readonly agents?: ReadonlyArray<AgentAttachment> | undefined
   readonly skills?: ReadonlyArray<PromptInput.SkillAttachment> | undefined
@@ -225,6 +232,13 @@ export type SessionCommandInput = {
   readonly sessionID: Session.ID
   readonly name: string
   readonly text: string
+  readonly context?:
+    | ReadonlyArray<{
+        readonly text: string
+        readonly description?: string | undefined
+        readonly metadata?: { readonly [x: string]: Schema.Json } | undefined
+      }>
+    | undefined
   readonly files?: ReadonlyArray<PromptInput.FileAttachment> | undefined
   readonly agents?: ReadonlyArray<AgentAttachment> | undefined
   readonly skills?: ReadonlyArray<PromptInput.SkillAttachment> | undefined
