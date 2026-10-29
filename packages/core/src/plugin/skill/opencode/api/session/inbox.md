@@ -21,6 +21,12 @@ Cancel an inbox item that has not yet been delivered. Unavailable items are a no
 
 Returns: nothing
 
+## POST /api/session/{sessionID}/inbox/{inboxID}/close
+
+Wait for in-flight user/synthetic admission and its wake, permanently reject this ID for this session, and cancel it if still pending. Delivered history is retained. Idempotent across retries and backend restarts. Ordinary inbox cancellation does not close admission.
+
+Returns: `{ data: Session.Inbox.CloseResult }`
+
 ## Types
 
 - `Location.PublicRef`: `{ directory: string }`
@@ -30,6 +36,7 @@ Returns: nothing
 - `Prompt.FileSource`: `{ type: "inline" } | { type: "uri"; uri: string }`
 - `Prompt.Mention`: `{ start: number; end: number; text: string }`
 - `Prompt.SkillAttachment`: `{ id: string; name: string; text?: string; mention?: Prompt.Mention }`
+- `Session.Inbox.CloseResult`: `{ state: "closed" | "cancelled" | "delivered" }`
 - `Session.Inbox.Compaction`: `{ id: string; sessionID: string; time: { created }; type: "compaction"; payload: unknown; delivery: "steer" | "queue" }`
 - `Session.Inbox.Info`: `Session.Inbox.User | Session.Inbox.Synthetic | Session.Inbox.Compaction | Session.Inbox.Move`
 - `Session.Inbox.Move`: `{ id: string; sessionID: string; time: { created }; type: "move"; delivery: "steer" | "queue"; payload: Session.Inbox.MovePayload }`

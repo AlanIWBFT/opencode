@@ -118,6 +118,7 @@ Call any endpoint below from Code Mode with `fetch("opencode:///api/...")`. Each
 - GET /api/session/{sessionID}/inbox: List session inbox
 - PATCH /api/session/{sessionID}/inbox/{inboxID}: Update inbox item
 - DELETE /api/session/{sessionID}/inbox/{inboxID}: Cancel inbox input
+- POST /api/session/{sessionID}/inbox/{inboxID}/close: Close admission for one input ID
 
 ## api/session/interrupt.md
 

@@ -134,6 +134,8 @@ export type SessionErrorResolution = {
   providerCode?: string
 }
 
+export type SessionInboxCloseResult = { state: "closed" | "cancelled" | "delivered" }
+
 export type SessionInterruptResponse = { interrupted: boolean }
 
 export type FormID = string
@@ -3878,6 +3880,10 @@ export type SessionInboxListOutput = { data: Array<SessionInboxInfo> }["data"]
 export type SessionInboxCancelInput = { readonly sessionID: string; readonly inboxID: string }
 
 export type SessionInboxCancelOutput = void
+
+export type SessionInboxCloseInput = { readonly sessionID: string; readonly inboxID: string }
+
+export type SessionInboxCloseOutput = { data: SessionInboxCloseResult }["data"]
 
 export type SessionInboxUpdateInput = {
   readonly sessionID: string
