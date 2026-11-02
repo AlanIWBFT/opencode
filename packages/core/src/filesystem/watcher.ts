@@ -8,7 +8,7 @@ import { FSUtil } from "@opencode/util/fs-util"
 import { isRecord } from "@opencode/util/record"
 import { Cause, Context, Effect, FiberSet, Layer, PubSub, RcMap, Stream } from "effect"
 import { lazy } from "../util/lazy.js"
-import { watch } from "node:fs"
+import { unchangedHead, watchParent } from "./watch-parent.js"
 import path from "path"
 import loadBinding from "./watcher-binding.js"
 
@@ -209,10 +209,11 @@ export const nativeLayer = Layer.effect(
         if (input.type === "file" || input.type === "entries") {
           const directory = input.type === "file" ? path.dirname(input.target) : input.target
           const names = new Set(input.type === "file" ? [path.basename(input.target)] : input.names)
+          const headUnchanged = input.type === "file" ? unchangedHead(input.target) : undefined
           return Effect.try({
             try: () =>
-              watch(directory, { recursive: false }, (_event, file) => {
-                if (file && !names.has(file)) return
+              watchParent(directory, (file) => {
+                if (file && (!names.has(file) || headUnchanged?.())) return
                 for (const name of file ? [file] : names) {
                   input.publish({ path: path.join(directory, name), type: "update" })
                 }
