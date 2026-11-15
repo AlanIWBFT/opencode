@@ -479,6 +479,33 @@ describe("SubagentReport settlement", () => {
 })
 
 describe("SubagentReport outbox", () => {
+  it.effect("admits an archived parent's report without waking it", () =>
+    Effect.gen(function* () {
+      const database = yield* Database.Service
+      const store = yield* SessionStore.Service
+      const jobs = yield* Job.Service
+      const inbox = yield* SessionInbox.Service
+      const parent = sessionID("ses_archived_parent")
+      const child = sessionID("ses_archived_child")
+      yield* seedSessions(database, [parent])
+      yield* database.db.update(SessionTable).set({ time_archived: 1 }).where(eq(SessionTable.id, parent)).run().pipe(Effect.orDie)
+      yield* seedSessions(database, [child], { parent_id: parent })
+      yield* seedAssistant(database, child, 100, "Finished this round")
+      const wakes: SessionID[] = []
+      const report = SubagentReport.make({
+        store, jobs, inbox,
+        draining: Effect.succeed(new Set()),
+        wake: (sessionID) => Effect.sync(() => void wakes.push(sessionID)),
+      })
+      const settlement = yield* report.prepare(child, { type: "succeeded" })
+      yield* settlement.commit()
+      yield* settlement.deliver
+      const messages = yield* SessionInbox.list(database.db, parent)
+      expect(messages).toHaveLength(1)
+      expect(wakes).toEqual([])
+      expect(yield* jobs.pendingBackground).toEqual([])
+    }),
+  )
   it.effect("rolls back the idle projection and claim release when the report insert fails", () =>
     Effect.gen(function* () {
       const database = yield* Database.Service

@@ -125,7 +125,7 @@ export const make = (deps: Deps) => {
     )
     if (!delivered) return
     const parent = yield* deps.store.get(parentID)
-    if (parent && !parent.revert) yield* deps.wake(parentID)
+    if (parent && !parent.revert && !parent.time.archived) yield* deps.wake(parentID)
   })
 
   const prepare = Effect.fnUntraced(function* (
