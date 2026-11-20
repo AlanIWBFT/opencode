@@ -5,6 +5,7 @@ import { ToolFailure } from "@opencode/ai/effect"
 import { Duration, Effect, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { Parser } from "htmlparser2"
+import { Flag } from "../../flag.js"
 import { Mime } from "../../mime.js"
 import { Permission } from "../../permission.js"
 import { convertHTMLToMarkdown, MAX_MARKDOWN_BYTES } from "../html-markdown.js"
@@ -179,12 +180,13 @@ export const Plugin = {
     const http = yield* HttpClient.HttpClient
     const permission = yield* Permission.Service
     const pages = yield* WebPage.make
+    const flags = yield* Flag.Service
 
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
           name,
-          options: { codemode: false },
+          options: { codemode: flags.current().full_codemode.enabled },
           description,
           input: Input,
           output: Output,

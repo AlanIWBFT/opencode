@@ -8,6 +8,7 @@ import { Config } from "../../config.js"
 import { FileSystem } from "../../filesystem.js"
 import { Location } from "../../location.js"
 import { FileAccess } from "../../file-access.js"
+import { Flag } from "../../flag.js"
 import { Permission } from "../../permission.js"
 import { Ripgrep } from "../../ripgrep.js"
 import { ToolOutput } from "../../tool-output.js"
@@ -86,12 +87,13 @@ export const Plugin = {
     const access = yield* FileAccess.Service
     const permission = yield* Permission.Service
     const config = yield* Config.Service
+    const flags = yield* Flag.Service
 
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
           name,
-          options: { codemode: false },
+          options: { codemode: flags.current().full_codemode.enabled },
           description:
             "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
           input: Input,

@@ -41,8 +41,8 @@ const makeModel = (
   package: Provider.aisdk("@ai-sdk/openai"),
 })
 
-const policy = (model: Model.Info | undefined, websearch = true, fullCodeMode = true) => {
-  const result = modelTools({ model, websearch, fullCodeMode })
+const policy = (model: Model.Info | undefined, websearch = true) => {
+  const result = modelTools({ model, websearch })
   return { direct: [...result.direct].sort(), hidden: [...result.hidden].sort() }
 }
 
@@ -51,7 +51,7 @@ describe("modelTools", () => {
     for (const model of [makeModel("openai", "gpt-5"), makeModel("azure", "dep", { modelID: Model.ID.make("gpt-6") })])
       expect(policy(model)).toEqual({
         direct: [],
-        hidden: ["edit", "glob", "grep", "webfetch", "write"],
+        hidden: ["edit", "write"],
       })
   })
 
@@ -63,7 +63,7 @@ describe("modelTools", () => {
     ])
       expect(policy(model)).toEqual({
         direct: [],
-        hidden: ["glob", "grep", "patch", "webfetch"],
+        hidden: ["patch"],
       })
   })
 
@@ -77,26 +77,26 @@ describe("modelTools", () => {
     ])
       expect(policy(model)).toEqual({
         direct: [],
-        hidden: ["glob", "grep", "patch", "webfetch"],
+        hidden: ["patch"],
       })
   })
 
-  test("applies patch and websearch rules when fullCodeMode is off", () => {
-    expect(policy(makeModel("openai", "gpt-5"), true, false)).toEqual({ direct: [], hidden: ["edit", "write"] })
-    expect(policy(makeModel("claude-agent", "opus"), false, false)).toEqual({
+  test("applies patch and websearch rules independently", () => {
+    expect(policy(makeModel("openai", "gpt-5"), true)).toEqual({ direct: [], hidden: ["edit", "write"] })
+    expect(policy(makeModel("claude-agent", "opus"), false)).toEqual({
       direct: [],
       hidden: ["patch", "websearch"],
     })
   })
 
-  test("handles absent models when fullCodeMode is on, hiding websearch when unavailable", () => {
-    expect(policy(undefined, true, true)).toEqual({
+  test("handles absent models and hides websearch when unavailable", () => {
+    expect(policy(undefined, true)).toEqual({
       direct: [],
-      hidden: ["glob", "grep", "webfetch"],
+      hidden: [],
     })
-    expect(policy(undefined, false, true)).toEqual({
+    expect(policy(undefined, false)).toEqual({
       direct: [],
-      hidden: ["glob", "grep", "webfetch", "websearch"],
+      hidden: ["websearch"],
     })
   })
 })
@@ -181,9 +181,7 @@ const setupContext = Effect.gen(function* () {
           ? fullCodeMode
             ? { codemode: { pinned: true, description: `Code Mode ${name}` } }
             : { codemode: false }
-          : name === "websearch"
-            ? { codemode: fullCodeMode }
-            : { codemode: false },
+          : { codemode: fullCodeMode },
         execute: () => Effect.succeed({ output: name }),
       })
     }
@@ -245,10 +243,13 @@ describe("SessionContext.select model tool policy", () => {
         const gptListings = codeModeListings(gpt.tools.codeModeCatalog!)
         expect(gptListings.map((entry) => entry.path)).toEqual([
           "alpha.search",
+          "glob",
+          "grep",
           "opencode.session_move",
           "patch",
           "read",
           "shell",
+          "webfetch",
           "websearch",
         ])
         expect(gptListings.find((entry) => entry.path === "patch")?.line).toContain("*** Begin Patch")
@@ -270,11 +271,11 @@ describe("SessionContext.select model tool policy", () => {
 
         const claude = yield* select("anthropic", "claude-sonnet-4-5")
         expect(names(claude)).toEqual(["execute"])
-        expect(paths(claude).join(",")).toBe("alpha.search,edit,opencode.session_move,read,shell,websearch,write")
+        expect(paths(claude).join(",")).toBe("alpha.search,edit,glob,grep,opencode.session_move,read,shell,webfetch,websearch,write")
 
         const deepseek = yield* select("deepseek", "deepseek-reasoner")
         expect(names(deepseek)).toEqual(["execute"])
-        expect(paths(deepseek).join(",")).toBe("alpha.search,edit,opencode.session_move,read,shell,websearch,write")
+        expect(paths(deepseek).join(",")).toBe("alpha.search,edit,glob,grep,opencode.session_move,read,shell,webfetch,websearch,write")
 
         yield* websearch.select(false)
         expect(paths(yield* select("openai", "gpt-5"))).not.toContain("websearch")

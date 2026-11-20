@@ -11,6 +11,7 @@ import { Location } from "../../location.js"
 import { FileAccess } from "../../file-access.js"
 import { Ripgrep } from "../../ripgrep.js"
 import { RelativePath } from "../../schema.js"
+import { Flag } from "../../flag.js"
 import { Permission } from "../../permission.js"
 
 export const name = "glob"
@@ -50,12 +51,13 @@ export const Plugin = {
     const location = yield* Location.Service
     const access = yield* FileAccess.Service
     const permission = yield* Permission.Service
+    const flags = yield* Flag.Service
 
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
           name,
-          options: { codemode: false },
+          options: { codemode: flags.current().full_codemode.enabled },
           description: 'Search file paths using a glob pattern (examples: "**/*.ts", "src/**/*.tsx").',
           input: Input,
           output: Output,
