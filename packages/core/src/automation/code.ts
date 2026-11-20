@@ -150,7 +150,7 @@ const resolveCapabilities = Effect.fnUntraced(function* (scanned: ProgramScan) {
   if (scanned.tools.length > 0) {
     const mcp = yield* McpTool.Service
     yield* mcp.flush
-    const selected = yield* tools.codeModeTools(scanned.tools)
+    const selected = yield* tools.codeModeTools(scanned.tools, true)
     for (const path of scanned.tools) {
       const tool = selected.get(path)
       if (!tool) return yield* Effect.fail({ path })

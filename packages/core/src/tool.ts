@@ -81,7 +81,7 @@ export interface SnapshotOptions {
 
 export interface Interface extends State.Transformable<Editor> {
   readonly list: () => Effect.Effect<ReadonlyArray<RegisteredTool>>
-  readonly codeModeTools: (paths: ReadonlyArray<string>) => Effect.Effect<ReadonlyMap<string, RegisteredTool>>
+  readonly codeModeTools: (paths: ReadonlyArray<string>, unattended?: boolean) => Effect.Effect<ReadonlyMap<string, RegisteredTool>>
   readonly snapshot: (policy?: PermissionPolicy.Policy, options?: SnapshotOptions) => Effect.Effect<Snapshot>
   /**
    * Runs a Code Mode program with no model step over only the Code Mode tools named in `tools` (still subject to
@@ -340,7 +340,7 @@ const layer = Layer.effect(
       transform: state.transform,
       reload: state.reload,
       list: () => Effect.sync(() => Array.from(state.get().tools.values())),
-      codeModeTools: (paths) => Effect.sync(() => new Map(codeModeTools(state.get().tools, paths))),
+      codeModeTools: (paths, unattended) => Effect.sync(() => new Map(codeModeTools(state.get().tools, paths, unattended))),
       snapshot: Effect.fn("Tool.snapshot")((input, options) =>
         Effect.gen(function* () {
           const policy = input ?? PermissionPolicy.empty
@@ -471,7 +471,7 @@ const layer = Layer.effect(
         }
         const data = state.get()
         const tools = new Map(
-          codeModeTools(data.tools, input.tools)
+          codeModeTools(data.tools, input.tools, input.context.automation !== undefined)
             .filter(([, tool]) => !PermissionPolicy.isActionDenied(input.policy, tool.options?.permission ?? tool.id))
             .map(([, tool]) => [tool.id, tool] as const),
         )
@@ -532,10 +532,10 @@ function commit(editor: Data, id: string, input: RegisteredTool) {
   editor.definitions.set(id, registered.success)
 }
 
-function* codeModeTools(registered: Data["tools"], paths: ReadonlyArray<string>) {
+function* codeModeTools(registered: Data["tools"], paths: ReadonlyArray<string>, unattended = false) {
   for (const path of paths) {
     const tool = registered.get(path.replaceAll(".", "_"))
-    if (tool && defaultCodeMode(tool) && CodeModeTool.qualifiedName(tool) === path) yield [path, tool] as const
+    if (tool && (defaultCodeMode(tool) || (unattended && tool.id === "shell")) && CodeModeTool.qualifiedName(tool) === path) yield [path, tool] as const
   }
 }
 

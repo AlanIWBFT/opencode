@@ -209,6 +209,33 @@ it.live("rejects a shell action that changes to a denied external directory", ()
   }),
 )
 
+it.live("an unattended shell returns its bounded result even without full Code Mode", () =>
+  Effect.gen(function* () {
+    const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
+    const config = { experimental: { full_codemode: false }, permission: { execute: "allow", shell: "allow" } }
+    yield* Effect.promise(() => Bun.write(path.join(directory, "opencode.json"), JSON.stringify(config)))
+    const sessions = yield* Session.Service
+    const session = yield* sessions.create({ location: { directory } })
+    const automations = yield* Automation.Service
+    const job = yield* automations.create({
+      name: "scheduled shell",
+      sessionID: session.id,
+      trigger,
+      action: {
+        type: "code",
+        code: `const result = await tools.shell({ command: "echo automation-output; exit 7", description: "Run the scheduled command", timeout: 10000, background: true })
+               return { done: true, state: { output: result.output.trim(), exit: result.exitCode } }`,
+      },
+    })
+    const database = yield* Database.Service
+    yield* database.db.update(AutomationTable).set({ next_due_at: yield* Clock.currentTimeMillis }).where(eq(AutomationTable.id, job.id)).run()
+    yield* automations.tick
+    expect(yield* automations.get(job.id)).toMatchObject({
+      status: "done", lastOutcome: "fired", state: { output: "automation-output", exit: 7 },
+    })
+  }),
+)
+
 it.live("scheduled code uses session capabilities after one-time approval", () =>
   Effect.gen(function* () {
     const server = yield* Effect.acquireRelease(
