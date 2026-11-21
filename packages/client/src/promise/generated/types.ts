@@ -1,12 +1,13 @@
 export type JsonValue = null | boolean | number | string | Array<JsonValue> | { [key: string]: JsonValue }
 
 export type ServerInfo = {
+  distribution: "openchamber"
   version: string
   pid: number
   hostname?: string | undefined
   urls: Array<string>
   paths: { tmp: string }
-  capabilities?: { persistentPty?: boolean | undefined } | undefined
+  capabilities?: { persistentPty?: boolean | undefined; scriptWait?: boolean | undefined } | undefined
 }
 
 export type PairingCode = { code: string; expires_in: number }

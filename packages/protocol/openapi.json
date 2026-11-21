@@ -25685,6 +25685,10 @@
       "ServerInfo": {
         "type": "object",
         "properties": {
+          "distribution": {
+            "type": "string",
+            "enum": ["openchamber"]
+          },
           "version": {
             "type": "string"
           },
@@ -25733,6 +25737,16 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "scriptWait": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -25743,7 +25757,7 @@
             ]
           }
         },
-        "required": ["version", "pid", "urls", "paths"],
+        "required": ["distribution", "version", "pid", "urls", "paths"],
         "additionalProperties": false
       },
       "ServiceUnavailableErrorEncoded": {
